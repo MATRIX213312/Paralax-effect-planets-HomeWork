@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Космическое путешествие</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        html {
+            scroll-behavior: smooth
+        }
+
+        body {
+            background: #000;
+            font-family: 'Exo 2', sans-serif;
+            overflow-x: hidden;
+            cursor: none
+        }
+
+        #cursor {
+            position: fixed;
+            width: 14px;
+            height: 14px;
+            background: #00f0ff;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9999;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 20px #00f0ff, 0 0 40px #00f0ff88;
+            mix-blend-mode: screen;
+            transition: background .2s, transform .2s, box-shadow .2s
+        }
+
+        #cursor-trail {
+            position: fixed;
+            width: 44px;
+            height: 44px;
+            border: 1px solid #00f0ff44;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 9998;
+            transform: translate(-50%, -50%);
+            transition: left .12s ease, top .12s ease
+        }
+
+        #scene {
+            position: relative;
+            height: 900vh
+        }
+
+        #sticky {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow: hidden
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%
+        }
+
+        #c-stars {
+            z-index: 1
+        }
+
+        #c-planets {
+            z-index: 2
+        }
+
+        #c-exp {
+            z-index: 3
+        }
+
+        #c-ast {
+            z-index: 4
+        }
+
+        #c-speed {
+            z-index: 5
+        }
+
+        #click-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 6;
+            cursor: none
+        }
+
+        #surface {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%) translateY(100%);
+            width: 200vw;
+            height: 200vw;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at 30% 30%, #00ff8866, #00aa5522, #002211);
+            box-shadow: 0 0 80px #00ff8888, 0 0 160px #00ff4444;
+            transition: transform 1.5s cubic-bezier(.16, 1, .3, 1);
+            z-index: 7
+        }
+
+        #vignette {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at center, transparent 40%, #00000099 100%);
+            z-index: 8;
+            pointer-events: none
+        }
+
+        #chromatic {
+            position: absolute;
+            inset: 0;
+            z-index: 9;
+            pointer-events: none;
+            opacity: 0;
+            background: linear-gradient(90deg, #ff000011 0%, transparent 2%, transparent 98%, #0000ff11 100%)
+        }
+
+        .scanline {
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, #00000009 2px, #00000009 4px);
+            z-index: 25;
+            pointer-events: none
+        }
+
+        #hud {
+            position: absolute;
+            inset: 0;
+            z-index: 20;
+            pointer-events: none
+        }
+
+        #ui-corner {
+            position: absolute;
+            top: 30px;
+            left: 30px;
+            color: #00f0ff;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: .15em;
+            line-height: 1.8
+        }
+
+        #progress-wrap {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 220px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px
+        }
+
+        #progress-label {
+            font-family: 'Orbitron', monospace;
+            font-size: 10px;
+            letter-spacing: .2em;
+            color: #00f0ff88
+        }
+
+        #progress-bar {
+            width: 100%;
+            height: 2px;
+            background: #ffffff11
+        }
+
+        #progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #00f0ff, #fff);
+            box-shadow: 0 0 10px #00f0ff
+        }
+
+        #phase-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Orbitron', monospace;
+            font-size: clamp(13px, 1.8vw, 20px);
+            letter-spacing: .3em;
+            color: #fff;
+            text-align: center;
+            opacity: 0;
+            text-shadow: 0 0 30px #00f0ffaa;
+            pointer-events: none;
+            transition: opacity .7s;
+            white-space: nowrap
+        }
+
+        #landing-text {
+            position: absolute;
+            top: 35%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Orbitron', monospace;
+            font-size: clamp(18px, 3.5vw, 44px);
+            font-weight: 900;
+            letter-spacing: .2em;
+            color: #00ff88;
+            text-align: center;
+            opacity: 0;
+            text-shadow: 0 0 40px #00ff88;
+            pointer-events: none;
+            transition: opacity 1s;
+            white-space: nowrap
+        }
+
+        #scroll-hint {
+            position: absolute;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ffffff55;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: .25em;
+            text-align: center;
+            animation: pulse 2s ease-in-out infinite
+        }
+
+        .arrow-down {
+            display: block;
+            margin: 8px auto 0;
+            width: 18px;
+            height: 18px;
+            border-right: 1px solid #ffffff44;
+            border-bottom: 1px solid #ffffff44;
+            transform: rotate(45deg);
+            animation: bounce 1.5s ease-in-out infinite
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: .4
+            }
+
+            50% {
+                opacity: .9
+            }
+        }
+
+        @keyframes bounce {
+
+            0%,
+            100% {
+                transform: rotate(45deg) translateY(0)
+            }
+
+            50% {
+                transform: rotate(45deg) translateY(5px)
+            }
+        }
+
+        #sound-btn {
+            position: absolute;
+            top: 30px;
+            right: 30px;
+            z-index: 30;
+            background: none;
+            border: 1px solid #00f0ff44;
+            color: #00f0ff;
+            font-family: 'Orbitron', monospace;
+            font-size: 10px;
+            letter-spacing: .15em;
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: all .3s;
+            pointer-events: all
+        }
+
+        #sound-btn:hover {
+            border-color: #00f0ff;
+            box-shadow: 0 0 20px #00f0ff44;
+            background: #00f0ff11
+        }
+
+        #kill-banner {
+            position: absolute;
+            top: 28px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Orbitron', monospace;
+            font-size: 13px;
+            letter-spacing: .2em;
+            color: #ff6644;
+            text-shadow: 0 0 20px #ff664488;
+            opacity: 0;
+            transition: opacity .3s;
+            white-space: nowrap;
+            text-align: center
+        }
+
+        #combo-text {
+            position: absolute;
+            top: 42%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Orbitron', monospace;
+            font-size: clamp(22px, 4.5vw, 58px);
+            font-weight: 900;
+            letter-spacing: .15em;
+            color: #ffdd00;
+            text-shadow: 0 0 40px #ffdd00, 0 0 80px #ffaa0088;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 25;
+            white-space: nowrap;
+            transition: opacity .3s
+        }
+
+        #hint-click {
+            position: absolute;
+            top: 56%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Orbitron', monospace;
+            font-size: 10px;
+            letter-spacing: .2em;
+            color: #ffffff22;
+            white-space: nowrap;
+            animation: pulse 3s ease-in-out infinite
+        }
+
+        #planet-label {
+            position: absolute;
+            font-family: 'Orbitron', monospace;
+            font-size: 11px;
+            letter-spacing: .2em;
+            color: #ffffff88;
+            pointer-events: none;
+            z-index: 15;
+            opacity: 0;
+            transition: opacity .2s;
+            text-shadow: 0 0 10px currentColor
+        }
+    </style>
+</head>
+
+<body>
+    <div id="cursor"></div>
+    <div id="cursor-trail"></div>
+    <div id="scene">
+        <div id="sticky">
+            <canvas id="c-stars"></canvas>
+            <canvas id="c-planets"></canvas>
+            <canvas id="c-exp"></canvas>
+            <canvas id="c-ast"></canvas>
+            <canvas id="c-speed"></canvas>
+            <div id="click-layer"></div>
+            <div id="surface"></div>
+            <div id="vignette"></div>
+            <div id="chromatic"></div>
+            <div class="scanline"></div>
+            <div id="hud">
+                <div id="ui-corner">
+                    <div id="ui-speed">СКОРОСТЬ: 0 AU/s</div>
+                    <div id="ui-dist">ДИСТАНЦИЯ: ∞</div>
+                    <div id="ui-sector">СЕКТОР: ORION-7</div>
+                    <div id="ui-dest" style="color:#ff6644;margin-top:4px">УНИЧТОЖЕНО: 0 / 8</div>
+                </div>
+                <div id="kill-banner"></div>
+                <div id="combo-text"></div>
+                <div id="progress-wrap">
+                    <div id="progress-label">ТРАЕКТОРИЯ</div>
+                    <div id="progress-bar">
+                        <div id="progress-fill"></div>
+                    </div>
+                </div>
+                <div id="phase-text"></div>
+                <div id="landing-text">ПОСАДКА ЗАВЕРШЕНА</div>
+                <button id="sound-btn">🔊 ЗВУК</button>
+                <div id="scroll-hint">ПРОКРУТИ ВНИЗ<span class="arrow-down"></span></div>
+                <div id="hint-click">◈ КЛИКАЙ НА ПЛАНЕТЫ ◈</div>
+                <div id="planet-label"></div>
+            </div>
+        </div>
+    </div>
+    <script>
+        let W = window.innerWidth, H = window.innerHeight;
+        const cursorEl = document.getElementById('cursor');
+        const trailEl = document.getElementById('cursor-trail');
+        let mx = 0, my = 0, tx = 0, ty = 0;
+        document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; cursorEl.style.left = mx + 'px'; cursorEl.style.top = my + 'px' });
+        (function loop() { tx += (mx - tx) * .12; ty += (my - ty) * .12; trailEl.style.left = tx + 'px'; trailEl.style.top = ty + 'px'; requestAnimationFrame(loop) })();
+
+        const starsC = document.getElementById('c-stars');
+        const planetsC = document.getElementById('c-planets');
+        const expC = document.getElementById('c-exp');
+        const astC = document.getElementById('c-ast');
+        const speedC = document.getElementById('c-speed');
+        const sCtx = starsC.getContext('2d');
+        const pCtx = planetsC.getContext('2d');
+        const eCtx = expC.getContext('2d');
+        const aCtx = astC.getContext('2d');
+        const spCtx = speedC.getContext('2d');
+
+        function resize() {
+            W = window.innerWidth; H = window.innerHeight;
+            [starsC, planetsC, expC, astC, speedC].forEach(c => { c.width = W; c.height = H });
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        const stars = [];
+        for (let i = 0; i < 400; i++)stars.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.8 + .2, sp: Math.random() * .3 + .05, op: Math.random() * .7 + .3, tw: Math.random() * Math.PI * 2, tws: Math.random() * .02 + .005 });
+
+        const PLANET_DEFS = [
+            { name: 'МЕРКУРИЙ', color: '#b5b5b5', color2: '#787868', r: 18, ring: false, phase: .05, bx: () => W * .15, by: () => H * .28, detail: 'crater', glow: '#aaaaaa' },
+            { name: 'ВЕНЕРА', color: '#e8c97a', color2: '#c8943a', r: 32, ring: false, phase: .13, bx: () => W * .8, by: () => H * .38, detail: 'cloud', glow: '#ffdd88' },
+            { name: 'ЗЕМЛЯ', color: '#3a7bd5', color2: '#2d5a1b', r: 35, ring: false, phase: .21, bx: () => W * .28, by: () => H * .62, detail: 'earth', glow: '#4488ff' },
+            { name: 'МАРС', color: '#c1440e', color2: '#8b2500', r: 26, ring: false, phase: .29, bx: () => W * .72, by: () => H * .22, detail: 'crater', glow: '#ff4400' },
+            { name: 'ЮПИТЕР', color: '#c88b3a', color2: '#a0522d', r: 88, ring: false, phase: .38, bx: () => W * .18, by: () => H * .52, detail: 'bands', glow: '#ffaa44' },
+            { name: 'САТУРН', color: '#e4d191', color2: '#c8b055', r: 70, ring: true, ringTilt: false, phase: .50, bx: () => W * .76, by: () => H * .58, detail: 'bands', glow: '#ffee99' },
+            { name: 'УРАН', color: '#7de8e8', color2: '#4db8b8', r: 50, ring: true, ringTilt: true, phase: .62, bx: () => W * .32, by: () => H * .3, detail: 'smooth', glow: '#00ffee' },
+            { name: 'НЕПТУН', color: '#3f54ba', color2: '#2a3a8c', r: 46, ring: false, phase: .74, bx: () => W * .68, by: () => H * .72, detail: 'storm', glow: '#4466ff' },
+        ];
+
+        const planets = PLANET_DEFS.map(d => ({ ...d, alive: true, exploding: false, explodeT: 0, screenX: 0, screenY: 0, screenR: d.r, visible: false, wobble: Math.random() * Math.PI * 2 }));
+
+        const explosions = [], shockwaves = [], debris = [];
+        let destroyed = 0, combo = 0, comboTimer = 0;
+        let soundEnabled = false, audioCtx = null;
+
+        function initAudio() { if (audioCtx) return; audioCtx = new (window.AudioContext || window.webkitAudioContext)() }
+        document.getElementById('sound-btn').addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').textContent = soundEnabled ? '🔇 ЗВУК' : '🔊 ЗВУК';
+            if (soundEnabled) initAudio();
+        });
+
+        function playBoom(size) {
+            if (!soundEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime, sr = audioCtx.sampleRate, dur = 1.5;
+            const buf = audioCtx.createBuffer(1, sr * dur, sr);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) { const t = i / sr; d[i] = (Math.random() * 2 - 1) * Math.exp(-t * 2.5) * Math.pow(Math.max(0, 1 - t / dur), .4); }
+            const src = audioCtx.createBufferSource(); src.buffer = buf;
+            const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 280 + size * 7;
+            const g = audioCtx.createGain(); g.gain.value = Math.min(1, size / 90) * .65;
+            src.connect(lp); lp.connect(g); g.connect(audioCtx.destination); src.start();
+            const osc = audioCtx.createOscillator(), og = audioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(50 + size * .8, now); osc.frequency.exponentialRampToValueAtTime(15, now + 1.2);
+            og.gain.setValueAtTime(.35, now); og.gain.exponentialRampToValueAtTime(.001, now + 1.2);
+            osc.connect(og); og.connect(audioCtx.destination); osc.start(now); osc.stop(now + 1.2);
+        }
+
+        function explodePlanet(pl) {
+            if (!pl.alive || pl.exploding) return;
+            pl.alive = false; pl.exploding = true; pl.explodeT = 0;
+            destroyed++; combo++; comboTimer = 130;
+            document.getElementById('ui-dest').textContent = `УНИЧТОЖЕНО: ${destroyed} / 8`;
+            const banner = document.getElementById('kill-banner');
+            banner.textContent = `💥 ${pl.name} УНИЧТОЖЕН`; banner.style.color = pl.glow; banner.style.opacity = '1';
+            setTimeout(() => banner.style.opacity = '0', 2200);
+            if (combo >= 3) {
+                const labels = ['', '', '', 'ТРОЙНОЙ УДАР!', 'КВАД-КОМБО!', 'СОКРУШИТЕЛЬ!', 'ПЛАНЕТОЦИД!', 'ВЛАСТЕЛИН СИСТЕМЫ!', 'ВСЕ УНИЧТОЖЕНЫ! 🔥'];
+                const el = document.getElementById('combo-text');
+                el.textContent = labels[Math.min(combo, 8)] || `x${combo} КОМБО!`;
+                el.style.opacity = '1'; setTimeout(() => el.style.opacity = '0', 1800);
+            }
+            playBoom(pl.r);
+            const px = pl.screenX, py = pl.screenY, pr = pl.screenR;
+            shockwaves.push({ x: px, y: py, r: pr, maxR: pr * 9, life: 1, color: pl.color });
+            shockwaves.push({ x: px, y: py, r: 0, maxR: pr * 5.5, life: 1, color: '#ffffff' });
+            shockwaves.push({ x: px, y: py, r: pr * .5, maxR: pr * 12, life: .6, color: pl.glow });
+            for (let i = 0; i < 220; i++) { const a = Math.random() * Math.PI * 2, s = Math.random() * 14 + 2; explosions.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 9 + 1, life: 1, maxLife: Math.random() * 70 + 40, color: pl.color, type: 'particle' }); }
+            for (let i = 0; i < 80; i++) { const a = Math.random() * Math.PI * 2, s = Math.random() * 8 + 1; explosions.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: Math.random() * 3 + .5, life: 1, maxLife: Math.random() * 90 + 60, color: '#ffffff', type: 'spark' }); }
+            for (let i = 0; i < 40; i++) { const a = Math.random() * Math.PI * 2, s = Math.random() * 6 + 1; explosions.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: pr * (.3 + Math.random() * .3), life: 1, maxLife: Math.random() * 55 + 30, color: '#ff8800', type: 'fireball' }); }
+            for (let i = 0; i < 45; i++) { const a = Math.random() * Math.PI * 2, s = Math.random() * 5 + 2, sz = Math.random() * pr * .45 + pr * .08; debris.push({ x: px + (Math.random() - .5) * pr, y: py + (Math.random() - .5) * pr, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: sz, rot: Math.random() * Math.PI * 2, rotV: (Math.random() - .5) * .35, life: 1, maxLife: Math.random() * 120 + 80, color: pl.color, color2: pl.color2 }); }
+        }
+
+        function drawPlanetShape(ctx, pl, px, py, r, alpha) {
+            ctx.save(); ctx.globalAlpha = alpha;
+            if (pl.ring) {
+                ctx.save(); ctx.translate(px, py);
+                if (pl.ringTilt) { ctx.transform(1, .18, -.1, .3, 0, 0); } else { ctx.scale(1, .27); }
+                for (let ri = 0; ri < 3; ri++) {
+                    const inner = r * (1.22 + ri * .18), outer = r * (1.55 + ri * .14);
+                    ctx.beginPath(); ctx.arc(0, 0, outer, 0, Math.PI * 2);
+                    const rg = ctx.createRadialGradient(0, 0, inner, 0, 0, outer);
+                    rg.addColorStop(0, 'rgba(255,220,150,0)'); rg.addColorStop(.25, `rgba(255,220,150,${.2 - ri * .05})`);
+                    rg.addColorStop(.75, `rgba(230,195,100,${.13 - ri * .03})`); rg.addColorStop(1, 'rgba(255,200,100,0)');
+                    ctx.fillStyle = rg; ctx.fill();
+                }
+                ctx.restore();
+            }
+            const g = ctx.createRadialGradient(px - r * .35, py - r * .35, 0, px, py, r);
+            g.addColorStop(0, '#ffffff99'); g.addColorStop(.15, pl.color + 'ff'); g.addColorStop(.6, pl.color + 'dd'); g.addColorStop(1, pl.color2 + '88');
+            ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+
+            if (pl.detail === 'bands') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                const bc = pl.name === 'ЮПИТЕР' ? ['#c88b3aaa', '#a0522daa', '#e8b060aa', '#8b4513aa', '#d2691eaa', '#b8601aaa'] : ['#e4d191aa', '#c8b055aa', '#f0e0a0aa', '#b09040aa'];
+                bc.forEach((c, bi) => { const by2 = py - r + r * (bi / bc.length) * 2; const bg = ctx.createLinearGradient(px - r, by2, px + r, by2 + r * .28); bg.addColorStop(0, 'transparent'); bg.addColorStop(.2, c); bg.addColorStop(.8, c); bg.addColorStop(1, 'transparent'); ctx.fillStyle = bg; ctx.fillRect(px - r, by2, r * 2, r * .28); });
+                ctx.restore();
+            }
+            if (pl.detail === 'earth') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                [[-.2, -.1, .4], [.3, .2, .35], [-.1, .32, .2], [.1, -.3, .18]].forEach(([lx, ly, lr]) => { ctx.beginPath(); ctx.arc(px + r * lx, py + r * ly, r * lr, 0, Math.PI * 2); ctx.fillStyle = '#2d7a1b99'; ctx.fill(); });
+                const cg = ctx.createRadialGradient(px, py - r * .3, 0, px, py - r * .3, r * .55); cg.addColorStop(0, 'rgba(255,255,255,.3)'); cg.addColorStop(1, 'transparent'); ctx.fillStyle = cg; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+                ctx.restore();
+            }
+            if (pl.detail === 'crater') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                [[-.3, -.2, .25], [.25, .3, .18], [-.1, .15, .12], [.4, -.3, .1], [.1, -.45, .08]].forEach(([cx2, cy2, cr]) => { ctx.beginPath(); ctx.arc(px + r * cx2, py + r * cy2, r * cr, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(0,0,0,.3)'; ctx.lineWidth = 2; ctx.stroke(); ctx.beginPath(); ctx.arc(px + r * cx2 - r * cr * .2, py + r * cy2 - r * cr * .2, r * cr * .8, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill(); });
+                ctx.restore();
+            }
+            if (pl.detail === 'cloud') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                for (let ci = 0; ci < 6; ci++) { const cy2 = py - r + r * (ci / 5) * 2; const cg = ctx.createLinearGradient(px - r, cy2, px + r, cy2 + r * .14); cg.addColorStop(0, 'transparent'); cg.addColorStop(.3, `rgba(255,230,160,${.13 + ci * .03})`); cg.addColorStop(.7, `rgba(220,180,100,${.08 + ci * .02})`); cg.addColorStop(1, 'transparent'); ctx.fillStyle = cg; ctx.fillRect(px - r, cy2, r * 2, r * .14); }
+                ctx.restore();
+            }
+            if (pl.detail === 'smooth') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                const sg = ctx.createRadialGradient(px - r * .2, py - r * .2, 0, px, py, r); sg.addColorStop(0, 'rgba(180,255,255,.25)'); sg.addColorStop(.5, 'rgba(100,220,220,.1)'); sg.addColorStop(1, 'transparent'); ctx.fillStyle = sg; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+                ctx.restore();
+            }
+            if (pl.detail === 'storm') {
+                ctx.save(); ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+                const sg = ctx.createRadialGradient(px + r * .25, py - r * .15, 0, px + r * .25, py - r * .15, r * .4); sg.addColorStop(0, 'rgba(255,255,255,.55)'); sg.addColorStop(.4, 'rgba(120,150,255,.25)'); sg.addColorStop(1, 'transparent'); ctx.fillStyle = sg; ctx.fillRect(px - r, py - r, r * 2, r * 2);
+                for (let bi = 0; bi < 3; bi++) { const by2 = py - r * .4 + bi * r * .3; const bg = ctx.createLinearGradient(px - r, by2, px + r, by2 + r * .12); bg.addColorStop(0, 'transparent'); bg.addColorStop(.3, `rgba(80,100,200,${.08 + bi * .02})`); bg.addColorStop(.7, `rgba(60,80,180,${.06 + bi * .02})`); bg.addColorStop(1, 'transparent'); ctx.fillStyle = bg; ctx.fillRect(px - r, by2, r * 2, r * .12); }
+                ctx.restore();
+            }
+            const glowG = ctx.createRadialGradient(px, py, r, px, py, r * 2.8); glowG.addColorStop(0, pl.glow + '44'); glowG.addColorStop(1, 'transparent');
+            ctx.beginPath(); ctx.arc(px, py, r * 2.8, 0, Math.PI * 2); ctx.fillStyle = glowG; ctx.fill();
+            ctx.restore();
+        }
+
+        function drawPlanets(progress) {
+            pCtx.clearRect(0, 0, W, H);
+            const t = Date.now() * .001;
+            planets.forEach(pl => {
+                if (progress < pl.phase) { pl.visible = false; return; }
+                const fade = Math.min(1, (progress - pl.phase) / .08);
+                const landing = progress > .82 ? (progress - .82) / .18 : 0;
+                const lp = progress - pl.phase;
+                const px = pl.bx() - lp * 22 * (pl.bx() > W / 2 ? 1 : -1);
+                const py = pl.by() + lp * 14 + Math.sin(t * .4 + pl.wobble) * 4;
+                const r = pl.r * (1 + progress * .22);
+                pl.screenX = px; pl.screenY = py; pl.screenR = r; pl.visible = true;
+                if (!pl.alive && !pl.exploding) return;
+                const explAlpha = pl.exploding ? Math.max(0, 1 - pl.explodeT / 18) : 1;
+                if (explAlpha <= 0) { pl.exploding = false; return; }
+                const shakeX = pl.exploding ? (Math.random() - .5) * r * .35 * Math.min(pl.explodeT, 5) : 0;
+                const shakeY = pl.exploding ? (Math.random() - .5) * r * .35 * Math.min(pl.explodeT, 5) : 0;
+                drawPlanetShape(pCtx, pl, px + shakeX, py + shakeY, r, fade * (1 - landing * .85) * explAlpha);
+                if (pl.exploding) {
+                    pCtx.save(); pCtx.globalAlpha = fade * (1 - pl.explodeT / 18) * .7;
+                    ['#ff4400', '#ff8800', '#ffcc00'].forEach(fc => {
+                        for (let i = 0; i < 5; i++) { const a = Math.random() * Math.PI * 2, fr = r * (.4 + Math.random() * .7); pCtx.beginPath(); pCtx.arc(px + shakeX + Math.cos(a) * fr * .6, py + shakeY + Math.sin(a) * fr * .6, fr * .25, 0, Math.PI * 2); const fg = pCtx.createRadialGradient(px + shakeX, py + shakeY, 0, px + shakeX, py + shakeY, fr * .5); fg.addColorStop(0, '#ffffffaa'); fg.addColorStop(.3, fc + '99'); fg.addColorStop(1, 'transparent'); pCtx.fillStyle = fg; pCtx.fill(); }
+                    });
+                    pCtx.restore();
+                    pl.explodeT++;
+                }
+            });
+        }
+
+        function updateExplosions() {
+            eCtx.clearRect(0, 0, W, H);
+            shockwaves.forEach(sw => { sw.r += (sw.maxR - sw.r) * .13; sw.life -= .035; if (sw.life <= 0) return; const h = Math.floor(sw.life * 99).toString(16).padStart(2, '0'); eCtx.beginPath(); eCtx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2); eCtx.strokeStyle = sw.color + h; eCtx.lineWidth = 3 * sw.life; eCtx.stroke(); const g = eCtx.createRadialGradient(sw.x, sw.y, sw.r * .85, sw.x, sw.y, sw.r); g.addColorStop(0, 'transparent'); g.addColorStop(1, sw.color + Math.floor(sw.life * 33).toString(16).padStart(2, '0')); eCtx.fillStyle = g; eCtx.fill(); });
+            for (let i = shockwaves.length - 1; i >= 0; i--)if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
+            debris.forEach(db => { db.x += db.vx; db.y += db.vy; db.vy += .12; db.vx *= .985; db.rot += db.rotV; db.life -= 1 / db.maxLife; if (db.life <= 0) return; eCtx.save(); eCtx.translate(db.x, db.y); eCtx.rotate(db.rot); eCtx.globalAlpha = db.life; const pts = 4 + Math.floor(db.r * .4); eCtx.beginPath(); for (let p = 0; p < pts; p++) { const a = (p / pts) * Math.PI * 2, rx = db.r * (.55 + Math.sin(p * 2.3) * .45), ry = db.r * (.55 + Math.cos(p * 1.9) * .45); p === 0 ? eCtx.moveTo(Math.cos(a) * rx, Math.sin(a) * ry) : eCtx.lineTo(Math.cos(a) * rx, Math.sin(a) * ry); } eCtx.closePath(); const dg = eCtx.createRadialGradient(0, 0, 0, 0, 0, db.r); dg.addColorStop(0, '#ffffff'); dg.addColorStop(.25, db.color); dg.addColorStop(.75, db.color2); dg.addColorStop(1, db.color2 + '44'); eCtx.fillStyle = dg; eCtx.fill(); eCtx.restore(); });
+            for (let i = debris.length - 1; i >= 0; i--)if (debris[i].life <= 0) debris.splice(i, 1);
+            explosions.forEach(p => { p.x += p.vx; p.y += p.vy; if (p.type !== 'fireball') { p.vy += .09; p.vx *= .97; } else { p.vx *= .94; p.vy *= .94; } p.life -= 1 / p.maxLife; if (p.life <= 0) return; eCtx.save(); eCtx.globalAlpha = p.life; if (p.type === 'fireball') { const fr = p.r * (2 - p.life); const fg = eCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, fr); fg.addColorStop(0, '#ffffff'); fg.addColorStop(.15, '#ffee44'); fg.addColorStop(.5, '#ff6600'); fg.addColorStop(1, 'transparent'); eCtx.fillStyle = fg; eCtx.beginPath(); eCtx.arc(p.x, p.y, fr, 0, Math.PI * 2); eCtx.fill(); } else if (p.type === 'spark') { eCtx.strokeStyle = p.color; eCtx.lineWidth = p.r * .6; eCtx.lineCap = 'round'; eCtx.beginPath(); eCtx.moveTo(p.x, p.y); eCtx.lineTo(p.x - p.vx * 4, p.y - p.vy * 4); eCtx.stroke(); } else { const sz = p.r * p.life; const pg = eCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, sz); pg.addColorStop(0, '#ffffff'); pg.addColorStop(.3, p.color); pg.addColorStop(1, 'transparent'); eCtx.fillStyle = pg; eCtx.beginPath(); eCtx.arc(p.x, p.y, sz, 0, Math.PI * 2); eCtx.fill(); } eCtx.restore(); });
+            for (let i = explosions.length - 1; i >= 0; i--)if (explosions[i].life <= 0) explosions.splice(i, 1);
+        }
+
+        const ASTEROIDS = [];
+        for (let i = 0; i < 65; i++)ASTEROIDS.push({ x: Math.random() * W * 1.5 - W * .25, y: Math.random() * H, r: Math.random() * 6 + 2, sx: Math.random() * 3 + 1, sy: (Math.random() - .5), rot: Math.random() * Math.PI * 2, rs: (Math.random() - .5) * .05, op: Math.random() * .7 + .3, layer: Math.random() * .5 + .5 });
+
+        function drawAsteroids(progress) {
+            aCtx.clearRect(0, 0, W, H);
+            if (progress < .35 || progress > .88) return;
+            const t = Date.now() * .001, speed = 1 + progress * 6, fade = progress > .78 ? 1 - (progress - .78) / .1 : Math.min(1, (progress - .35) / .06);
+            ASTEROIDS.forEach(a => {
+                const ax = (a.x + t * a.sx * speed * a.layer * 30) % (W + 100) - 50, ay = a.y + Math.sin(t * a.sy + a.x) * 18 * a.layer;
+                aCtx.save(); aCtx.translate(ax, ay); aCtx.rotate(a.rot + t * a.rs); aCtx.globalAlpha = a.op * fade;
+                aCtx.beginPath(); const pts = 5 + Math.floor(a.r);
+                for (let i = 0; i < pts; i++) { const ang = (i / pts) * Math.PI * 2, rx = a.r * (.7 + Math.sin(i * 2.3) * .3), ry = a.r * (.7 + Math.cos(i * 1.7) * .3); i === 0 ? aCtx.moveTo(Math.cos(ang) * rx, Math.sin(ang) * ry) : aCtx.lineTo(Math.cos(ang) * rx, Math.sin(ang) * ry); }
+                aCtx.closePath(); const g = aCtx.createRadialGradient(0, 0, 0, 0, 0, a.r); g.addColorStop(0, '#888'); g.addColorStop(.5, '#555'); g.addColorStop(1, '#222'); aCtx.fillStyle = g; aCtx.fill(); aCtx.restore();
+            });
+        }
+
+        function drawSpeedLines(progress) {
+            spCtx.clearRect(0, 0, W, H);
+            if (progress < .2 || progress > .9) return;
+            const intensity = Math.min(1, (progress - .2) / .2), fade = progress > .8 ? 1 - (progress - .8) / .1 : 1;
+            const cx = W / 2, cy = H / 2, t = Date.now() * .001;
+            for (let i = 0; i < 90; i++) {
+                const ang = (i / 90) * Math.PI * 2 + t * .02, len = Math.random() * W * .45 * intensity + 50, start = W * .03 + Math.random() * W * .1;
+                spCtx.beginPath(); spCtx.moveTo(cx + Math.cos(ang) * start, cy + Math.sin(ang) * start); spCtx.lineTo(cx + Math.cos(ang) * (start + len), cy + Math.sin(ang) * (start + len));
+                const b = Math.random(); spCtx.strokeStyle = `rgba(${Math.floor(180 + b * 75)},${Math.floor(200 + b * 55)},255,${(0.04 + b * .14) * intensity * fade})`; spCtx.lineWidth = Math.random() * 1.5 + .3; spCtx.stroke();
+            }
+        }
+
+        function drawStars(progress) {
+            sCtx.clearRect(0, 0, W, H);
+            const par = progress * 90, sm = 1 + progress * 3;
+            stars.forEach(s => {
+                s.tw += s.tws; const op = Math.min(1, s.op * (Math.sin(s.tw) * .3 + .7) * (1 + progress * .5));
+                const y = (s.y + par * s.sp) % H;
+                sCtx.beginPath(); sCtx.arc(s.x, y, s.r * sm, 0, Math.PI * 2);
+                const g = sCtx.createRadialGradient(s.x, y, 0, s.x, y, s.r * sm * 2); g.addColorStop(0, `rgba(255,255,255,${op})`); g.addColorStop(.5, `rgba(180,220,255,${op * .4})`); g.addColorStop(1, 'rgba(0,0,0,0)'); sCtx.fillStyle = g; sCtx.fill();
+                if (progress > .28 && s.r > 1) { sCtx.beginPath(); sCtx.moveTo(s.x, y - s.r * 3.5 * progress); sCtx.lineTo(s.x, y); sCtx.strokeStyle = `rgba(180,220,255,${op * .35 * progress})`; sCtx.lineWidth = s.r * .5; sCtx.stroke(); }
+            });
+        }
+
+        const phases = [
+            { at: 0, text: '' }, { at: .04, text: 'ЗАПУСК ДВИГАТЕЛЕЙ' }, { at: .1, text: 'МЕРКУРИЙ — ПЕРВАЯ ПЛАНЕТА' },
+            { at: .17, text: 'ВЕНЕРА — АД В ОБЛАКАХ' }, { at: .25, text: 'ЗЕМЛЯ — НАШ СИНИЙ ДОМ' },
+            { at: .33, text: 'МАРС — КРАСНАЯ ПУСТЫНЯ' }, { at: .41, text: '⚠ ПОЯС АСТЕРОИДОВ!' },
+            { at: .48, text: 'ЮПИТЕР — ВЕЛИКИЙ ГИГАНТ' }, { at: .58, text: 'САТУРН — ВЛАСТЕЛИН КОЛЕЦ' },
+            { at: .66, text: 'УРАН — ЛЕДЯНОЙ МИР' }, { at: .76, text: 'НЕПТУН — КРАЙ СОЛНЕЧНОЙ СИСТЕМЫ' },
+            { at: .84, text: 'СНИЖЕНИЕ СКОРОСТИ...' }, { at: .94, text: 'ПОСАДОЧНЫЙ РЕЖИМ' },
+        ];
+        let lastPhase = -1;
+        const phaseEl = document.getElementById('phase-text');
+        function showPhase(txt) { phaseEl.style.opacity = '0'; setTimeout(() => { phaseEl.textContent = txt; phaseEl.style.opacity = '1'; setTimeout(() => phaseEl.style.opacity = '0', 2800) }, 400); }
+
+        const labelEl = document.getElementById('planet-label');
+        document.getElementById('click-layer').addEventListener('mousemove', e => {
+            const rect = e.target.getBoundingClientRect(), cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+            let found = null;
+            planets.forEach(pl => { if (!pl.alive || !pl.visible) return; const dx = cx - pl.screenX, dy = cy - pl.screenY; if (Math.sqrt(dx * dx + dy * dy) < pl.screenR * 1.35) found = pl; });
+            if (found) {
+                cursorEl.style.transform = 'translate(-50%,-50%) scale(2.2)'; cursorEl.style.background = '#ff4400'; cursorEl.style.boxShadow = '0 0 20px #ff4400,0 0 40px #ff440088';
+                labelEl.style.opacity = '1'; labelEl.style.left = (found.screenX + found.screenR + 14) + 'px'; labelEl.style.top = (found.screenY - 14) + 'px'; labelEl.style.color = found.glow; labelEl.textContent = found.name;
+            } else {
+                cursorEl.style.transform = 'translate(-50%,-50%) scale(1)'; cursorEl.style.background = '#00f0ff'; cursorEl.style.boxShadow = '0 0 20px #00f0ff,0 0 40px #00f0ff88';
+                labelEl.style.opacity = '0';
+            }
+        });
+
+        document.getElementById('click-layer').addEventListener('click', e => {
+            const rect = e.target.getBoundingClientRect(), cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+            let hit = false;
+            planets.forEach(pl => { if (!pl.alive || !pl.visible) return; const dx = cx - pl.screenX, dy = cy - pl.screenY; if (Math.sqrt(dx * dx + dy * dy) < pl.screenR * 1.35) { hit = true; explodePlanet(pl); } });
+            if (!hit) { combo = 0; for (let i = 0; i < 18; i++) { const a = Math.random() * Math.PI * 2; explosions.push({ x: cx, y: cy, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, r: Math.random() * 3 + 1, life: 1, maxLife: 28, color: '#00f0ff', type: 'spark' }); } }
+        });
+
+        let frame = 0;
+        function render() {
+            const scrollTop = window.scrollY, maxScroll = document.getElementById('scene').offsetHeight - window.innerHeight;
+            const progress = Math.min(1, scrollTop / maxScroll);
+            drawStars(progress);
+            if (frame % 2 === 0) drawAsteroids(progress);
+            if (frame % 2 === 0) drawSpeedLines(progress);
+            drawPlanets(progress);
+            updateExplosions();
+            frame++;
+            document.getElementById('progress-fill').style.width = (progress * 100) + '%';
+            document.getElementById('ui-speed').textContent = `СКОРОСТЬ: ${Math.floor(progress * 97) / 10} AU/s`;
+            document.getElementById('ui-dist').textContent = `ДИСТАНЦИЯ: ${Math.max(0, Math.floor((1 - progress) * 4200))} AU`;
+            const pi = phases.findIndex(p => progress < p.at) - 1;
+            const cp = Math.max(0, pi === -2 ? phases.length - 1 : pi);
+            if (cp !== lastPhase && phases[cp] && phases[cp].text) { lastPhase = cp; showPhase(phases[cp].text); }
+            document.getElementById('chromatic').style.opacity = (progress > .18 && progress < .82) ? Math.min(1, (progress - .18) / .5) * .5 : '0';
+            document.getElementById('scroll-hint').style.opacity = progress < .04 ? '1' : '0';
+            document.getElementById('hint-click').style.opacity = (progress > .06 && progress < .92) ? '1' : '0';
+            if (comboTimer > 0) { comboTimer--; if (comboTimer === 0) combo = 0; }
+            const surf = document.getElementById('surface');
+            if (progress > .82) { surf.style.transform = `translateX(-50%) translateY(${100 - (progress - .82) / .18 * 85}%)`; }
+            else { surf.style.transform = 'translateX(-50%) translateY(100%)'; }
+            document.getElementById('landing-text').style.opacity = progress > .96 ? '1' : '0';
+            requestAnimationFrame(render);
+        }
+        render();
+    </script>
+</body>
+
+</html>
